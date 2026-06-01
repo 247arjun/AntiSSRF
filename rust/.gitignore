@@ -1,0 +1,6 @@
+# Compiled artifacts and Cargo internals.
+target/
+
+# Cargo.lock is intentionally ignored for library crates so downstream consumers
+# control their own dep resolution. Re-evaluate if this crate gains a binary.
+Cargo.lock

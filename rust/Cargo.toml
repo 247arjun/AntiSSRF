@@ -1,0 +1,66 @@
+[package]
+name = "antissrf"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "MIT"
+description = "Secure-by-default library to mitigate Server-Side Request Forgery (SSRF) in Rust services. Rust port of Microsoft AntiSSRF."
+repository = "https://github.com/microsoft/AntiSSRF"
+readme = "README.md"
+keywords = ["security", "ssrf", "http", "url", "validation"]
+categories = ["network-programming", "web-programming"]
+
+[lib]
+name = "antissrf"
+path = "src/lib.rs"
+
+[features]
+# By default we pull in the reqwest integration so that users who just `cargo add antissrf`
+# get a turnkey, secure HTTP client out of the box. The `hyper` integration is opt-in
+# because most application code does not interact with hyper/tower directly.
+default = ["reqwest"]
+reqwest = ["dep:reqwest", "dep:tokio", "dep:async-trait", "dep:futures-util"]
+hyper = ["dep:hyper", "dep:hyper-util", "dep:tower-service", "dep:tokio"]
+
+[dependencies]
+# Pure-Rust CIDR / IP range math; we keep IPv4 and IPv6 nets in their native families
+# and rely on `IpAddr::to_canonical()` to unify v4-mapped IPv6 addresses before lookup.
+ipnet = "2.10"
+# WHATWG URL parser with built-in IDNA → punycode (`url::Host` always returns ASCII form).
+url = "2.5"
+# Ergonomic, derive-based error enum.
+thiserror = "1"
+# HTTP types (HeaderMap, HeaderName, HeaderValue, Uri).
+http = "1"
+
+# --- Optional integration deps ---
+reqwest = { version = "0.12", default-features = false, features = [
+    "rustls-tls",          # rustls is preferred over OpenSSL in modern Rust services
+    "http2",
+    "charset",
+    "macos-system-configuration",
+], optional = true }
+tokio = { version = "1", optional = true, features = ["rt", "net", "macros"] }
+async-trait = { version = "0.1", optional = true }
+futures-util = { version = "0.3", optional = true }
+
+hyper = { version = "1", optional = true, features = ["client", "http1"] }
+hyper-util = { version = "0.1", optional = true, features = ["client", "client-legacy", "tokio"] }
+tower-service = { version = "0.3", optional = true }
+
+[build-dependencies]
+# Build-time codegen: convert ../config/{IPAddressRanges,Domains}.json into Rust source.
+serde_json = "1"
+
+[dev-dependencies]
+# Async runtime + lightweight mock HTTP server for integration tests of the reqwest layer.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
+axum = { version = "0.7", default-features = false, features = ["http1", "tokio", "query"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints.rust]
+# Belt-and-suspenders: the library must never use `unsafe`. Reinforced via `#![forbid(...)]`
+# in lib.rs as well, but a lint here catches any future regression.
+unsafe_code = "forbid"
